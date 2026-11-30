@@ -33,6 +33,14 @@ validate_proto_ref() {
     echo "Refusing ref '${ref}': expected a plain tag or branch name." >&2
     return 1
   fi
+  # The pattern above admits branch names, so it would also admit a commit SHA. A SHA pins
+  # immutably and a tag does not, and a reader cannot tell which policy applies from the
+  # value alone. Refuse the shape rather than silently treat it as a tag.
+  if [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || [[ "$ref" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Refusing ref '${ref}': this is a commit SHA, and ${VERSION_FILE} records a tag." >&2
+    echo "Pinning by commit needs its own policy, so change the validator deliberately." >&2
+    return 1
+  fi
 }
 
 # Download the proto for a validated ref into the named destination file.
