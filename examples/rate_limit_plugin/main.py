@@ -79,13 +79,9 @@ class RateLimitPlugin(BasePlugin):
             self.buckets[client_ip] -= 1.0
             logger.info("Request allowed for %s (tokens remaining: %.2f)", client_ip, self.buckets[client_ip])
 
-            # Add rate limit headers to response.
-            response = HTTPResponse(**{"continue": True})
-            response.modified_request.CopyFrom(request)
-            response.headers["X-RateLimit-Limit"] = str(self.requests_per_minute)
-            response.headers["X-RateLimit-Remaining"] = str(int(self.buckets[client_ip]))
-
-            return response
+            # NOTE: The host ignores the response fields when continue is true, and this plugin
+            # declares the request flow only, so an allowed request carries no modification.
+            return HTTPResponse(**{"continue": True})
 
     def _rate_limit_response(self, client_ip: str) -> HTTPResponse:
         """Create a 429 Too Many Requests response."""

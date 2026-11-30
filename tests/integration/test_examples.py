@@ -172,3 +172,57 @@ class TestLoggingPlugin:
         assert getattr(response, "continue") is True
         # Check that logging occurred (test output capture).
         assert "INCOMING REQUEST" in caplog.text
+
+
+class TestRateLimitPlugin:
+    """Integration tests for rate_limit_plugin example."""
+
+    @pytest.mark.asyncio
+    async def test_rate_limit_plugin_allows_request_without_modifying_it(self, mock_context):
+        """An allowed request should pass through carrying no modification."""
+        from rate_limit_plugin.main import RateLimitPlugin
+
+        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
+
+        plugin = RateLimitPlugin(requests_per_minute=60)
+        request = HTTPRequest(
+            method="GET",
+            url="https://example.com/test",
+            path="/test",
+            remote_addr="10.0.0.1",
+        )
+
+        response = await plugin.HandleRequest(request, mock_context)
+
+        assert getattr(response, "continue") is True
+        # The host ignores the response fields when continue is true, so setting them achieves
+        # nothing. This plugin declares the request flow only, so it cannot change a response.
+        assert not response.headers
+        assert not response.HasField("request_change")
+        assert not response.HasField("response_change")
+
+    @pytest.mark.asyncio
+    async def test_rate_limit_plugin_blocks_a_client_over_its_limit(self, mock_context):
+        """A client with an empty bucket should be short-circuited with 429."""
+        from rate_limit_plugin.main import RateLimitPlugin
+
+        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
+
+        plugin = RateLimitPlugin(requests_per_minute=1)
+        request = HTTPRequest(
+            method="GET",
+            url="https://example.com/test",
+            path="/test",
+            remote_addr="10.0.0.2",
+        )
+
+        allowed = await plugin.HandleRequest(request, mock_context)
+        assert getattr(allowed, "continue") is True
+
+        blocked = await plugin.HandleRequest(request, mock_context)
+
+        assert getattr(blocked, "continue") is False
+        assert blocked.status_code == 429
+        assert blocked.headers["X-RateLimit-Remaining"] == "0"
+        assert int(blocked.headers["Retry-After"]) >= 1
+        assert b"error" in blocked.body
