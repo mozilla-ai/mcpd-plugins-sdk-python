@@ -5,8 +5,14 @@ help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 .PHONY: ensure-scripts-exec
-ensure-scripts-exec: ## Make scripts executable
-	@if [ -d scripts ]; then chmod +x scripts/*.sh 2>/dev/null || true; fi
+ensure-scripts-exec: ## Make entry point scripts executable
+	@# A sourced helper has no shebang and must stay non-executable, so that the mode
+	@# git records keeps matching the working tree.
+	@if [ -d scripts ]; then \
+		for s in scripts/*.sh; do \
+			if head -1 "$$s" 2>/dev/null | grep -q '^#!'; then chmod +x "$$s"; fi; \
+		done; \
+	fi
 
 .PHONY: setup
 setup: ensure-scripts-exec ## Setup development environment (installs uv and syncs dependencies)
