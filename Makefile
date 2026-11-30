@@ -32,6 +32,10 @@ generate-protos: ensure-scripts-exec ## Generate Python code from the vendored p
 codegen-check: ensure-scripts-exec ## Fail when committed bindings do not match the vendored proto
 	./scripts/codegen_check.sh
 
+.PHONY: pin-check
+pin-check: ensure-scripts-exec ## Fail when the vendored proto does not match its recorded ref upstream (needs network)
+	./scripts/pin_check.sh
+
 .PHONY: build-plugin
 build-plugin: ensure-scripts-exec ## Build a plugin executable with PyInstaller (usage: make build-plugin PLUGIN=examples/simple_plugin)
 	@if [ -z "$(PLUGIN)" ]; then \
