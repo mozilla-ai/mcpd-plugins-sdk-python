@@ -8,7 +8,7 @@ option go_package = "github.com/mozilla-ai/mcpd-plugins-sdk-go/pkg/plugins/v1;mc
 
 // C# Option: Defines the namespace for the generated classes.
 // This is the namespace developers using the C# plugin SDK will reference.
-option csharp_namespace = "MozillaAI.Mcpd.Plugins.V1"; 
+option csharp_namespace = "MozillaAI.Mcpd.Plugins.V1";
 
 import "google/protobuf/empty.proto";
 
