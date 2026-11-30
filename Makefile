@@ -20,8 +20,12 @@ test: ## Run tests with pytest
 lint: ## Run pre-commit hooks on all files
 	uv run pre-commit run --all-files
 
+.PHONY: update-proto
+update-proto: ensure-scripts-exec ## Vendor the proto for the ref in proto/PROTO_VERSION (override with PROTO_VERSION=vX.Y.Z)
+	./scripts/update_proto.sh
+
 .PHONY: generate-protos
-generate-protos: ensure-scripts-exec ## Download proto files and generate Python code
+generate-protos: ensure-scripts-exec ## Generate Python code from the vendored proto
 	./scripts/generate_protos.sh
 
 .PHONY: build-plugin

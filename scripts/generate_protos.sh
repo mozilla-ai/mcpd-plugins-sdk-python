@@ -2,61 +2,34 @@
 set -euo pipefail
 IFS=$'\n\t'
 
-# Script to download proto files from mcpd-proto and generate Python code.
-# Generated files are committed to the repository for ease of use.
+# Generate Python bindings from the vendored proto.
+# The vendored proto is the only input, so generation needs no network access.
+# The first argument overrides the output directory, which the codegen check uses.
 
-# Configuration
-PROTO_VERSION="${PROTO_VERSION:-v0.0.3}"
-PROTO_BASE_URL="https://raw.githubusercontent.com/mozilla-ai/mcpd-proto/${PROTO_VERSION}"
-PROTO_FILE="plugins/v1/plugin.proto"
-TMP_DIR="tmp"
-PROTO_TMP_DIR="${TMP_DIR}/plugins"
-OUTPUT_DIR="src/mcpd_plugins/v1/plugins"
+PROTO_DIR="proto"
+PROTO_FILE="${PROTO_DIR}/plugin.proto"
+OUTPUT_DIR="${1:-src/mcpd_plugins/v1/plugins}"
 
-echo "🔄 Generating protocol buffer files from mcpd-proto ${PROTO_VERSION}..."
-
-# Create temp directory
-mkdir -p "$PROTO_TMP_DIR"
-
-# Download proto file
-echo "📥 Downloading ${PROTO_FILE}..."
-PROTO_URL="${PROTO_BASE_URL}/${PROTO_FILE}"
-if ! curl -fsSL "$PROTO_URL" -o "${PROTO_TMP_DIR}/plugin.proto"; then
-  echo "❌ Failed to download proto file from: ${PROTO_URL}"
-  echo "   Please check the PROTO_VERSION (${PROTO_VERSION}) is valid."
+if [[ ! -f "$PROTO_FILE" ]]; then
+  echo "Vendored proto not found: ${PROTO_FILE}" >&2
+  echo "Run 'make update-proto' to fetch it." >&2
   exit 1
 fi
 
-# Ensure output directory exists
 mkdir -p "$OUTPUT_DIR"
 
-# Generate Python code
-echo "🔨 Generating Python code..."
+# NOTE: --proto_path must be the proto's own directory, so the file's canonical name stays
+# plugin.proto. Compiling it under any other name changes the descriptor and every byte offset.
 uv run python -m grpc_tools.protoc \
-    --proto_path="$TMP_DIR" \
+    --proto_path="$PROTO_DIR" \
     --python_out="$OUTPUT_DIR" \
     --grpc_python_out="$OUTPUT_DIR" \
-    "${PROTO_TMP_DIR}/plugin.proto"
+    "$PROTO_FILE"
 
-# Fix imports in generated files (grpc_tools generates incorrect relative imports)
-echo "🔧 Fixing imports in generated files..."
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    # macOS
-    sed -i '' 's/import plugin_pb2/from . import plugin_pb2/' "$OUTPUT_DIR/plugin_pb2_grpc.py"
-else
-    # Linux
-    sed -i 's/import plugin_pb2/from . import plugin_pb2/' "$OUTPUT_DIR/plugin_pb2_grpc.py"
-fi
+# protoc emits a top-level import for the sibling module, which fails inside a package.
+sed -i.bak 's/^import plugin_pb2/from . import plugin_pb2/' "${OUTPUT_DIR}/plugin_pb2_grpc.py"
+rm -f "${OUTPUT_DIR}/plugin_pb2_grpc.py.bak"
 
-# Create __init__.py files if they don't exist
-touch "$OUTPUT_DIR/__init__.py"
-touch "src/mcpd_plugins/v1/__init__.py"
+[[ -f "${OUTPUT_DIR}/__init__.py" ]] || : > "${OUTPUT_DIR}/__init__.py"
 
-echo "✅ Protocol buffer generation complete!"
-echo "   Proto version: ${PROTO_VERSION}"
-echo "   Generated files in: ${OUTPUT_DIR}"
-echo "   - plugin_pb2.py"
-echo "   - plugin_pb2_grpc.py"
-echo ""
-echo "To use a different proto version, set PROTO_VERSION environment variable:"
-echo "  PROTO_VERSION=v0.0.4 ./scripts/generate_protos.sh"
+echo "Generated bindings in ${OUTPUT_DIR} from ${PROTO_FILE}."
