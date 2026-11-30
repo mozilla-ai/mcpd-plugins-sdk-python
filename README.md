@@ -55,8 +55,7 @@ class MyPlugin(BasePlugin):
 
     async def HandleRequest(self, request: HTTPRequest, context) -> HTTPResponse:
         response = HTTPResponse(**{"continue": True})
-        response.modified_request.CopyFrom(request)
-        response.modified_request.headers["X-My-Plugin"] = "processed"
+        response.request_change.set_headers["X-My-Plugin"].values.append("processed")
         return response
 
 

@@ -74,14 +74,9 @@ class TransformPlugin(BasePlugin):
                 }
                 logger.info("Transformed payload: %s", data)
 
-                # Create modified request.
-                modified_body = json.dumps(data).encode("utf-8")
+                # NOTE: The host owns message framing, so a plugin must not set Content-Length.
                 response = HTTPResponse(**{"continue": True})
-                response.modified_request.CopyFrom(request)
-                response.modified_request.body = modified_body
-
-                # Update Content-Length header.
-                response.modified_request.headers["Content-Length"] = str(len(modified_body))
+                response.request_change.body = json.dumps(data).encode("utf-8")
 
                 logger.info("Request body transformed successfully")
                 return response

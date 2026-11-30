@@ -49,9 +49,8 @@ class SimplePlugin(BasePlugin):
         # Create response with Continue=True to pass the request through.
         response = HTTPResponse(**{"continue": True})
 
-        # Start from the original request, then mutate headers.
-        response.modified_request.CopyFrom(request)
-        response.modified_request.headers["X-Simple-Plugin"] = "processed"
+        # A change carries only the headers it sets, so the rest of the request is untouched.
+        response.request_change.set_headers["X-Simple-Plugin"].values.append("processed")
 
         logger.info("Added X-Simple-Plugin header")
         return response

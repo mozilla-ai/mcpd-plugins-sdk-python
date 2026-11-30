@@ -58,9 +58,11 @@ class TestSimplePlugin:
         response = await plugin.HandleRequest(request, mock_context)
 
         assert getattr(response, "continue") is True
-        assert "X-Simple-Plugin" in response.modified_request.headers
-        assert response.modified_request.headers["X-Simple-Plugin"] == "processed"
-        assert response.modified_request.headers.get("User-Agent") == "test"
+        assert response.request_change.set_headers["X-Simple-Plugin"].values == ["processed"]
+        # A change carries only what it changes, so an untouched header is absent from it.
+        assert "User-Agent" not in response.request_change.set_headers
+        assert not response.request_change.remove_headers
+        assert not response.request_change.HasField("body")
 
 
 class TestAuthPlugin:
