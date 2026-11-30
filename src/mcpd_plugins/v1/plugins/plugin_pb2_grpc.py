@@ -28,6 +28,12 @@ if _version_not_supported:
 
 class PluginStub(object):
     """Plugin service.
+    The host decides whether it applies a change a plugin returns.
+    Where it applies changes, it runs the plugins in order, so each plugin sees the result of the
+    plugin before it.
+    Where it runs plugins concurrently, every plugin sees the same input and the host applies no change.
+
+    NOTE: Nothing in this contract tells a plugin whether its change applies, so a host may discard one.
     """
 
     def __init__(self, channel):
@@ -80,6 +86,12 @@ class PluginStub(object):
 
 class PluginServicer(object):
     """Plugin service.
+    The host decides whether it applies a change a plugin returns.
+    Where it applies changes, it runs the plugins in order, so each plugin sees the result of the
+    plugin before it.
+    Where it runs plugins concurrently, every plugin sees the same input and the host applies no change.
+
+    NOTE: Nothing in this contract tells a plugin whether its change applies, so a host may discard one.
     """
 
     def Configure(self, request, context):
@@ -188,6 +200,12 @@ def add_PluginServicer_to_server(servicer, server):
  # This class is part of an EXPERIMENTAL API.
 class Plugin(object):
     """Plugin service.
+    The host decides whether it applies a change a plugin returns.
+    Where it applies changes, it runs the plugins in order, so each plugin sees the result of the
+    plugin before it.
+    Where it runs plugins concurrently, every plugin sees the same input and the host applies no change.
+
+    NOTE: Nothing in this contract tells a plugin whether its change applies, so a host may discard one.
     """
 
     @staticmethod
