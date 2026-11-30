@@ -28,6 +28,10 @@ update-proto: ensure-scripts-exec ## Vendor the proto for the ref in proto/PROTO
 generate-protos: ensure-scripts-exec ## Generate Python code from the vendored proto
 	./scripts/generate_protos.sh
 
+.PHONY: codegen-check
+codegen-check: ensure-scripts-exec ## Fail when committed bindings do not match the vendored proto
+	./scripts/codegen_check.sh
+
 .PHONY: build-plugin
 build-plugin: ensure-scripts-exec ## Build a plugin executable with PyInstaller (usage: make build-plugin PLUGIN=examples/simple_plugin)
 	@if [ -z "$(PLUGIN)" ]; then \

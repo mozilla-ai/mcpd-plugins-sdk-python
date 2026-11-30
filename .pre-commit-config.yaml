@@ -26,3 +26,12 @@ repos:
     rev: 0.8.0
     hooks:
       - id: uv-lock
+
+  - repo: local
+    hooks:
+      - id: codegen-check
+        name: proto bindings match vendored proto
+        entry: ./scripts/codegen_check.sh
+        language: system
+        pass_filenames: false
+        files: ^(proto/|scripts/(generate_protos|codegen_check)\.sh$|src/mcpd_plugins/v1/plugins/)
