@@ -6,6 +6,9 @@ src = ["src"]
 line-length = 120
 include = ["*.py", "*.pyi"]
 
+# Honor `exclude` even for paths passed explicitly, as pre-commit does.
+force-exclude = true
+
 # Exclude common directories
 exclude = [
     ".bzr",
@@ -29,6 +32,10 @@ exclude = [
     "dist",
     "node_modules",
     "venv",
+    # Generated protobuf modules. Excluded from the formatter as well as the linter,
+    # so the committed bindings stay byte-identical to generator output.
+    "src/mcpd_plugins/v1/plugins/plugin_pb2.py",
+    "src/mcpd_plugins/v1/plugins/plugin_pb2_grpc.py",
 ]
 
 [lint]
@@ -65,7 +72,6 @@ unfixable = [
 "tests/**" = ["D", "N", "ANN"]   # Skip docstrings, naming conventions, and annotations in tests
 "examples/**" = ["N802"]  # Allow PascalCase method names (protobuf convention)
 "src/mcpd_plugins/base_plugin.py" = ["N802"]  # Allow PascalCase methods (protobuf convention)
-"**/plugin_pb2*.py" = ["ALL"]  # Ignore all linting in generated proto files
 "**/_version.py" = ["ALL"]  # Ignore all linting in generated version files
 
 [lint.pydocstyle]

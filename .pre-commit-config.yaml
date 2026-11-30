@@ -8,8 +8,12 @@ repos:
     rev: v5.0.0
     hooks:
       - id: check-merge-conflict
+      # Vendored and generated files must keep their producer's bytes, so that
+      # regeneration and re-vendoring stay byte comparisons.
       - id: trailing-whitespace
+        exclude: ^(proto/|src/mcpd_plugins/v1/plugins/plugin_pb2(_grpc)?\.py$)
       - id: end-of-file-fixer
+        exclude: ^(proto/|src/mcpd_plugins/v1/plugins/plugin_pb2(_grpc)?\.py$)
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.12.4
