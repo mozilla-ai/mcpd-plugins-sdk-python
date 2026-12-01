@@ -12,7 +12,7 @@ from collections import defaultdict
 from google.protobuf.empty_pb2 import Empty
 from grpc.aio import ServicerContext
 
-from mcpd_plugins import BasePlugin, serve
+from mcpd_plugins import BasePlugin, ConfigurationError, serve
 from mcpd_plugins.v1.plugins.plugin_pb2 import (
     FLOW_REQUEST,
     Capabilities,
@@ -33,7 +33,14 @@ class RateLimitPlugin(BasePlugin):
 
         Args:
             requests_per_minute: Maximum requests allowed per minute per client.
+
+        Raises:
+            ConfigurationError: If requests_per_minute is below one.
         """
+        if requests_per_minute < 1:
+            msg = f"requests_per_minute must be at least 1, got {requests_per_minute}"
+            raise ConfigurationError(msg)
+
         super().__init__()
         self.requests_per_minute = requests_per_minute
         self.rate_per_second = requests_per_minute / 60.0

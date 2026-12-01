@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from google.protobuf.empty_pb2 import Empty
 
+from mcpd_plugins import ConfigurationError
 from mcpd_plugins.v1.plugins.plugin_pb2 import FLOW_REQUEST, FLOW_RESPONSE, HTTPRequest
 
 # Add examples to path.
@@ -187,6 +188,14 @@ class TestRateLimitPlugin:
         assert not response.headers
         assert not response.HasField("request_change")
         assert not response.HasField("response_change")
+
+    @pytest.mark.parametrize("rpm", [0, -5])
+    def test_rate_limit_plugin_refuses_a_non_positive_limit(self, rpm):
+        """A limit below one leaves every client blocked with no way out, so it must be refused."""
+        from rate_limit_plugin.main import RateLimitPlugin
+
+        with pytest.raises(ConfigurationError):
+            RateLimitPlugin(requests_per_minute=rpm)
 
     @pytest.mark.asyncio
     async def test_rate_limit_plugin_allows_a_new_client_despite_a_future_timestamp(self, mock_context):
