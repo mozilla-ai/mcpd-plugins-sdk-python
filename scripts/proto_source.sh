@@ -47,6 +47,10 @@ validate_proto_ref() {
 # HTTPS is required for the request and for every redirect.
 fetch_proto() {
   local ref="$1" dest="$2"
+
+  # NOTE: The guard runs here, so no caller can reach the network with an unchecked ref.
+  validate_proto_ref "$ref" || return 1
+
   local url="${REPO_URL}/${ref}/${PROTO_PATH_IN_REPO}"
 
   if ! curl --fail --silent --show-error --location \

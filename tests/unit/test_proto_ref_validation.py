@@ -75,3 +75,25 @@ def test_commit_sha_rejection_explains_the_tag_policy():
     """A long hex ref should be refused with the reason, not the generic message."""
     result = validate("a" * 40)
     assert "commit SHA" in result.stderr
+
+
+def fetch(ref: str, dest: str) -> subprocess.CompletedProcess:
+    """Run the fetch helper against one ref."""
+    return subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; source "{HELPER}"; fetch_proto "$1" "$2"', "_", ref, dest],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+    )
+
+
+def test_fetch_applies_the_guard_itself(tmp_path):
+    """The fetch helper should refuse an unsafe ref rather than trust its caller to check."""
+    dest = tmp_path / "out.proto"
+
+    result = fetch("../../other-org/evil/main", str(dest))
+
+    assert result.returncode != 0
+    # The guard must be what rejects it, not a later download failure.
+    assert REJECTION_MARKER in result.stderr
+    assert not dest.exists()
