@@ -84,9 +84,10 @@ class TransformPlugin(BasePlugin):
                 logger.warning("JSON body is not a dict, skipping transformation")
                 return HTTPResponse(**{"continue": True})
 
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        # LookupError covers a charset the header names that Python cannot resolve.
+        except (LookupError, UnicodeDecodeError, json.JSONDecodeError):
             logger.exception("Failed to parse request body")
-            # Return 400 Bad Request for invalid JSON or encoding.
+            # Return 400 Bad Request for invalid JSON, an unusable charset or bad encoding.
             return HTTPResponse(
                 **{"continue": False},
                 status_code=400,
@@ -94,8 +95,10 @@ class TransformPlugin(BasePlugin):
                 headers={"Content-Type": "application/json"},
             )
         except Exception:
+            # NOTE: This handler fails open, so a defect in the transform does not break
+            # traffic. A plugin that must reject the request on failure should short-circuit
+            # with continue false instead.
             logger.exception("Unexpected error during transformation")
-            # Allow request to continue on unexpected errors.
             return HTTPResponse(**{"continue": True})
 
 

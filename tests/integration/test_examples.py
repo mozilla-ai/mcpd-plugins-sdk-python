@@ -1,5 +1,6 @@
 """Integration tests for example plugins."""
 
+import json
 import logging
 import sys
 from pathlib import Path
@@ -231,3 +232,60 @@ class TestRateLimitPlugin:
         assert blocked.headers["X-RateLimit-Remaining"] == "0"
         assert int(blocked.headers["Retry-After"]) >= 1
         assert b"error" in blocked.body
+
+
+class TestTransformPlugin:
+    """Integration tests for transform_plugin example."""
+
+    @staticmethod
+    def _json_request(body: bytes, content_type: str = "application/json") -> HTTPRequest:
+        """Build a POST request carrying a JSON body."""
+        request = HTTPRequest(
+            method="POST",
+            url="https://example.com/api",
+            path="/api",
+            body=body,
+            remote_addr="10.0.0.3",
+        )
+        request.headers["Content-Type"] = content_type
+        return request
+
+    @pytest.mark.asyncio
+    async def test_transform_plugin_adds_metadata_to_the_body(self, mock_context):
+        """A JSON body should come back with a metadata field added."""
+        from transform_plugin.main import TransformPlugin
+
+        plugin = TransformPlugin()
+
+        response = await plugin.HandleRequest(self._json_request(b'{"a": 1}'), mock_context)
+
+        assert getattr(response, "continue") is True
+        assert response.request_change.HasField("body")
+        assert json.loads(response.request_change.body)["_metadata"]["processed_by"] == "transform-plugin"
+        # The host sets Content-Length itself, so the change must not carry it.
+        assert "Content-Length" not in response.request_change.set_headers
+
+    @pytest.mark.asyncio
+    async def test_transform_plugin_rejects_an_unparseable_body(self, mock_context):
+        """A malformed JSON body should be short-circuited with 400."""
+        from transform_plugin.main import TransformPlugin
+
+        plugin = TransformPlugin()
+
+        response = await plugin.HandleRequest(self._json_request(b"{not json"), mock_context)
+
+        assert getattr(response, "continue") is False
+        assert response.status_code == 400
+
+    @pytest.mark.asyncio
+    async def test_transform_plugin_rejects_an_unknown_charset(self, mock_context):
+        """A charset Python cannot resolve should take the same 400 path as bad encoding."""
+        from transform_plugin.main import TransformPlugin
+
+        plugin = TransformPlugin()
+        request = self._json_request(b'{"a": 1}', "application/json; charset=bogus-codec")
+
+        response = await plugin.HandleRequest(request, mock_context)
+
+        assert getattr(response, "continue") is False
+        assert response.status_code == 400
