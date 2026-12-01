@@ -92,7 +92,7 @@ class TestCustomPlugin:
         async def HandleRequest(self, request, context):
             """Override to add custom header."""
             response = HTTPResponse(**{"continue": True})
-            response.headers["X-Custom"] = "test"
+            response.request_change.set_headers["X-Custom"].values.append("test")
             return response
 
     @pytest.fixture
@@ -113,4 +113,4 @@ class TestCustomPlugin:
         """Custom HandleRequest should add custom header."""
         result = await custom_plugin.HandleRequest(sample_http_request, mock_context)
         assert getattr(result, "continue") is True
-        assert result.headers["X-Custom"] == "test"
+        assert result.request_change.set_headers["X-Custom"].values == ["test"]
