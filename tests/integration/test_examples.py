@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from google.protobuf.empty_pb2 import Empty
 
+from mcpd_plugins.v1.plugins.plugin_pb2 import FLOW_REQUEST, FLOW_RESPONSE, HTTPRequest
+
 # Add examples to path.
 examples_dir = Path(__file__).parent.parent.parent / "examples"
 sys.path.insert(0, str(examples_dir))
@@ -32,8 +34,6 @@ class TestSimplePlugin:
         """Simple plugin should declare REQUEST flow."""
         from simple_plugin.main import SimplePlugin
 
-        from mcpd_plugins.v1.plugins.plugin_pb2 import FLOW_REQUEST
-
         plugin = SimplePlugin()
         capabilities = await plugin.GetCapabilities(Empty(), mock_context)
 
@@ -44,8 +44,6 @@ class TestSimplePlugin:
     async def test_simple_plugin_adds_header(self, mock_context):
         """Simple plugin should add X-Simple-Plugin header."""
         from simple_plugin.main import SimplePlugin
-
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
 
         plugin = SimplePlugin()
         request = HTTPRequest(
@@ -73,8 +71,6 @@ class TestAuthPlugin:
         """Auth plugin should reject requests without Authorization header."""
         from auth_plugin.main import AuthPlugin
 
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
-
         plugin = AuthPlugin()
         request = HTTPRequest(
             method="GET",
@@ -95,8 +91,6 @@ class TestAuthPlugin:
     async def test_auth_plugin_rejects_invalid_token(self, mock_context):
         """Auth plugin should reject requests with invalid token."""
         from auth_plugin.main import AuthPlugin
-
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
 
         plugin = AuthPlugin()
         request = HTTPRequest(
@@ -120,8 +114,6 @@ class TestAuthPlugin:
         """Auth plugin should accept requests with valid token."""
         from auth_plugin.main import AuthPlugin
 
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
-
         plugin = AuthPlugin()
         request = HTTPRequest(
             method="GET",
@@ -143,8 +135,6 @@ class TestLoggingPlugin:
         """Logging plugin should support both REQUEST and RESPONSE flows."""
         from logging_plugin.main import LoggingPlugin
 
-        from mcpd_plugins.v1.plugins.plugin_pb2 import FLOW_REQUEST, FLOW_RESPONSE
-
         plugin = LoggingPlugin()
         capabilities = await plugin.GetCapabilities(Empty(), mock_context)
 
@@ -157,8 +147,6 @@ class TestLoggingPlugin:
         """Logging plugin should log request details."""
         caplog.set_level(logging.INFO)
         from logging_plugin.main import LoggingPlugin
-
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
 
         plugin = LoggingPlugin()
         request = HTTPRequest(
@@ -182,8 +170,6 @@ class TestRateLimitPlugin:
         """An allowed request should pass through carrying no modification."""
         from rate_limit_plugin.main import RateLimitPlugin
 
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
-
         plugin = RateLimitPlugin(requests_per_minute=60)
         request = HTTPRequest(
             method="GET",
@@ -205,8 +191,6 @@ class TestRateLimitPlugin:
     async def test_rate_limit_plugin_blocks_a_client_over_its_limit(self, mock_context):
         """A client with an empty bucket should be short-circuited with 429."""
         from rate_limit_plugin.main import RateLimitPlugin
-
-        from mcpd_plugins.v1.plugins.plugin_pb2 import HTTPRequest
 
         plugin = RateLimitPlugin(requests_per_minute=1)
         request = HTTPRequest(
