@@ -30,6 +30,15 @@ uv run python -m grpc_tools.protoc \
 sed -i.bak 's/^import plugin_pb2/from . import plugin_pb2/' "${OUTPUT_DIR}/plugin_pb2_grpc.py"
 rm -f "${OUTPUT_DIR}/plugin_pb2_grpc.py.bak"
 
+# NOTE: sed exits zero when its pattern matches nothing, so the rewrite is asserted here.
+# An unpatched module imports plugin_pb2 as a top-level module and fails inside the package.
+# The codegen check cannot catch this, because both sides of its diff would be unpatched.
+if ! grep -q '^from \. import plugin_pb2' "${OUTPUT_DIR}/plugin_pb2_grpc.py"; then
+    echo "Refusing the bindings: the sibling import rewrite matched nothing." >&2
+    echo "protoc may have changed the import it emits, so update the rewrite in $0." >&2
+    exit 1
+fi
+
 [[ -f "${OUTPUT_DIR}/__init__.py" ]] || : > "${OUTPUT_DIR}/__init__.py"
 
 echo "Generated bindings in ${OUTPUT_DIR} from ${PROTO_FILE}."
