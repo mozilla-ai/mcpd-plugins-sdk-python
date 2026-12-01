@@ -188,6 +188,27 @@ class TestRateLimitPlugin:
         assert not response.HasField("response_change")
 
     @pytest.mark.asyncio
+    async def test_rate_limit_plugin_allows_a_new_client_despite_a_future_timestamp(self, mock_context):
+        """A refill interval must never be negative, so a full bucket stays full."""
+        from rate_limit_plugin.main import RateLimitPlugin
+
+        plugin = RateLimitPlugin(requests_per_minute=1)
+        request = HTTPRequest(
+            method="GET",
+            url="https://example.com/test",
+            path="/test",
+            remote_addr="10.0.0.9",
+        )
+        # One request, so the plugin records a timestamp in whichever clock it reads.
+        await plugin.HandleRequest(request, mock_context)
+        plugin.buckets["10.0.0.9"] = 1.0
+        plugin.last_update["10.0.0.9"] += 5.0
+
+        response = await plugin.HandleRequest(request, mock_context)
+
+        assert getattr(response, "continue") is True
+
+    @pytest.mark.asyncio
     async def test_rate_limit_plugin_blocks_a_client_over_its_limit(self, mock_context):
         """A client with an empty bucket should be short-circuited with 429."""
         from rate_limit_plugin.main import RateLimitPlugin

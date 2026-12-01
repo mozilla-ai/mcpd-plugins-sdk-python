@@ -40,7 +40,7 @@ class RateLimitPlugin(BasePlugin):
 
         # Track tokens for each client IP.
         self.buckets: dict[str, float] = defaultdict(lambda: float(requests_per_minute))
-        self.last_update: dict[str, float] = defaultdict(time.time)
+        self.last_update: dict[str, float] = {}
         self.locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def GetMetadata(self, request: Empty, context: ServicerContext) -> Metadata:
@@ -62,8 +62,10 @@ class RateLimitPlugin(BasePlugin):
 
         async with self.locks[client_ip]:
             # Refill tokens based on time elapsed.
-            now = time.time()
-            elapsed = now - self.last_update[client_ip]
+            # NOTE: The default is sampled here, not by a dict factory, which would run after
+            # now is read and make the interval negative. The clamp covers a clock jump.
+            now = time.monotonic()
+            elapsed = max(0.0, now - self.last_update.get(client_ip, now))
             self.buckets[client_ip] = min(
                 self.requests_per_minute,
                 self.buckets[client_ip] + elapsed * self.rate_per_second,
