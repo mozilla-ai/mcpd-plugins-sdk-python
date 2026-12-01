@@ -107,8 +107,8 @@ Declare your supported flows in `GetCapabilities()`.
 When handling requests or responses, you can:
 
 1. **Pass through unchanged**: Return `HTTPResponse(**{"continue": True})`
-2. **Modify and continue**: Set `**{"continue": True}` and modify fields
-3. **Reject**: Set `**{"continue": False}` with a status code and body
+2. **Modify and continue**: Set `**{"continue": True}` and set the change field for the current flow, `request_change` or `response_change`. The host ignores the response fields on this reply, and discards a change field returned on the other flow.
+3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range.
 
 ## Examples
 

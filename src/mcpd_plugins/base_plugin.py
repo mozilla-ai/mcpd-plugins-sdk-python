@@ -32,7 +32,7 @@ class BasePlugin(PluginServicer):
             async def HandleRequest(self, request: HTTPRequest, context: ServicerContext) -> HTTPResponse:
                 # Process the request
                 response = HTTPResponse(**{"continue": True})
-                response.headers["X-My-Plugin"] = "processed"
+                response.request_change.set_headers["X-My-Plugin"].values.append("processed")
                 return response
         ```
     """

@@ -29,7 +29,7 @@ Example:
         async def HandleRequest(self, request, context):
             # Add custom header
             response = HTTPResponse(**{"continue": True})
-            response.headers["X-My-Plugin"] = "processed"
+            response.request_change.set_headers["X-My-Plugin"].values.append("processed")
             return response
 
     if __name__ == "__main__":
