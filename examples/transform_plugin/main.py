@@ -85,8 +85,10 @@ class TransformPlugin(BasePlugin):
                 response.modified_request.CopyFrom(request)
                 response.modified_request.body = body
                 # The copy would otherwise carry the inbound framing headers beside a new body.
-                response.modified_request.headers.pop("Content-Length", None)
-                response.modified_request.headers.pop("Transfer-Encoding", None)
+                # A name in header_values overrides the same name in headers, so both maps lose it.
+                for name in ("Content-Length", "Transfer-Encoding"):
+                    response.modified_request.headers.pop(name, None)
+                    response.modified_request.header_values.pop(name, None)
 
                 logger.info("Request body transformed successfully")
                 return response

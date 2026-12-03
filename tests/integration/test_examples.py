@@ -260,8 +260,10 @@ class TestTransformPlugin:
             body=body,
             remote_addr="10.0.0.3",
         )
-        request.headers["Content-Type"] = content_type
-        request.headers["Content-Length"] = str(len(body))
+        # A conformant sender sets both header fields for every name, so the fixture does too.
+        for name, value in (("Content-Type", content_type), ("Content-Length", str(len(body)))):
+            request.headers[name] = value
+            request.header_values[name].values.append(value)
         return request
 
     @pytest.mark.asyncio
@@ -283,8 +285,11 @@ class TestTransformPlugin:
         assert response.modified_request.body == response.request_change.body
         # The copy drops the inbound framing headers, so no stale length travels with the new body.
         assert "Content-Length" not in response.modified_request.headers
-        # Every other inbound header survives the copy.
+        # A name in header_values overrides the same name in headers, so it must be gone from there too.
+        assert "Content-Length" not in response.modified_request.header_values
+        # Every other inbound header survives the copy, in both fields.
         assert response.modified_request.headers["Content-Type"] == "application/json"
+        assert response.modified_request.header_values["Content-Type"].values == ["application/json"]
 
     @pytest.mark.asyncio
     async def test_transform_plugin_rejects_an_unparseable_body(self, mock_context):
