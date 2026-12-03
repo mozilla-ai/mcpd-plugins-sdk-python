@@ -82,9 +82,11 @@ class TransformPlugin(BasePlugin):
 
                 # NOTE: request_change first appears in proto v0.1.1.
                 # Until every targeted host reads it, a plugin should also set the deprecated modified_request.
-                # The copy carries the inbound Content-Length, which the host replaces with the new body.
                 response.modified_request.CopyFrom(request)
                 response.modified_request.body = body
+                # The copy would otherwise carry the inbound framing headers beside a new body.
+                response.modified_request.headers.pop("Content-Length", None)
+                response.modified_request.headers.pop("Transfer-Encoding", None)
 
                 logger.info("Request body transformed successfully")
                 return response

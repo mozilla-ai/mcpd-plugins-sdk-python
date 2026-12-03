@@ -281,8 +281,10 @@ class TestTransformPlugin:
         assert "Content-Length" not in response.request_change.set_headers
         # A host that predates proto v0.1.1 reads the body from modified_request.
         assert response.modified_request.body == response.request_change.body
-        # The copy carries the inbound value unchanged, because the host replaces it on a body swap.
-        assert response.modified_request.headers["Content-Length"] == str(len(inbound))
+        # The copy drops the inbound framing headers, so no stale length travels with the new body.
+        assert "Content-Length" not in response.modified_request.headers
+        # Every other inbound header survives the copy.
+        assert response.modified_request.headers["Content-Type"] == "application/json"
 
     @pytest.mark.asyncio
     async def test_transform_plugin_rejects_an_unparseable_body(self, mock_context):
