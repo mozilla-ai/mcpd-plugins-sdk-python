@@ -109,14 +109,13 @@ Declare your supported flows in `GetCapabilities()`.
 When handling requests or responses, you can:
 
 1. **Pass through unchanged**: Return `HTTPResponse(**{"continue": True})`
-2. **Modify and continue**: Set `**{"continue": True}` and set the change field for the current flow, `request_change` or `response_change`. A change field returned on the other flow is discarded.
+2. **Modify and continue**: Set `**{"continue": True}` and set the change field for the current flow, `request_change` or `response_change`. The host ignores `status_code`, `headers`, `header_values` and `body` on such a reply, whichever flow it comes from, and discards a change field returned on the other flow.
 
-   Both change fields first appear in proto v0.1.1, so set the older field as well and a host on either side of that version applies the edit.
+   Both change fields first appear in proto v0.1.1. A plugin that supports an earlier host sets `modified_request` as well, which carries a whole request, and `request_change` replaces it in full where a host reads both. The response flow has no equivalent, because the contract defines no `modified_response`.
 
-   - On the **request flow** the older field is `modified_request`, which carries a whole request. Where a host reads both, `request_change` replaces `modified_request` in full. The host ignores `status_code`, `headers`, `header_values` and `body` on this reply.
-   - On the **response flow** there is no `modified_response`, so the older mechanism is `headers` and `body` on the reply itself. The contract states no precedence rule for that flow, so a plugin that supports a host from before v0.1.1 should set those fields and accept that a newer host may apply `response_change` instead.
-   - A **removal** is not expressible through the older field. `modified_request` carries no delete operation, so a header a plugin strips with `remove_headers` survives on a host that predates v0.1.1.
-3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range.
+   The contract does not say whether a host replaces or merges the headers it finds in `modified_request`, so do not express a header removal by leaving the name out of the copy. Put a removal in `remove_headers` on the change field, and treat it as unsupported by a host that cannot read that field.
+
+3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range. A short-circuit ends the exchange, so the host stops the pipeline, and a short-circuit on the request flow means the response flow does not run.
 
 ## Examples
 
