@@ -113,9 +113,11 @@ When handling requests or responses, you can:
 
    Both change fields first appear in proto v0.1.1. A plugin that supports an earlier host sets `modified_request` as well, which carries a whole request, and `request_change` replaces it in full where a host reads both. The response flow has no equivalent, because the contract defines no `modified_response`.
 
-   The contract does not say whether a host replaces or merges the headers it finds in `modified_request`, so do not express a header removal by leaving the name out of the copy. Put a removal in `remove_headers` on the change field, and treat it as unsupported by a host that cannot read that field.
+   The contract does not say whether a host replaces or merges the headers it finds in `modified_request`, so do not express an application header removal by leaving the name out of the copy. Put it in `remove_headers` on the change field, and treat it as unsupported by a host that cannot read that field.
 
-3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range. A short-circuit ends the exchange, so the host stops the pipeline, and a short-circuit on the request flow means the response flow does not run.
+   Framing headers are the exception. The host owns `Content-Length` and `Transfer-Encoding` and ignores a plugin that sets or removes either, so a plugin that replaces a body drops them from its copy rather than asserting a length it cannot know. Drop them from `header_values` as well, because a name there overrides the same name in `headers`.
+
+3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range, and discards the change fields on such a reply. A short-circuit ends the exchange, so the host stops the pipeline, and a short-circuit on the request flow means the response flow does not run.
 
 ## Examples
 
