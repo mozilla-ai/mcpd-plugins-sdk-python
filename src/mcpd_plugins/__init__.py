@@ -27,9 +27,11 @@ Example:
             return Capabilities(flows=[FLOW_REQUEST])
 
         async def HandleRequest(self, request, context):
-            # Add custom header
+            # Set both: a host that predates proto v0.1.1 reads modified_request only.
             response = HTTPResponse(**{"continue": True})
             response.request_change.set_headers["X-My-Plugin"].values.append("processed")
+            response.modified_request.CopyFrom(request)
+            response.modified_request.headers["X-My-Plugin"] = "processed"
             return response
 
     if __name__ == "__main__":

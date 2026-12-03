@@ -56,6 +56,8 @@ class MyPlugin(BasePlugin):
     async def HandleRequest(self, request: HTTPRequest, context) -> HTTPResponse:
         response = HTTPResponse(**{"continue": True})
         response.request_change.set_headers["X-My-Plugin"].values.append("processed")
+        response.modified_request.CopyFrom(request)
+        response.modified_request.headers["X-My-Plugin"] = "processed"
         return response
 
 
@@ -107,7 +109,12 @@ Declare your supported flows in `GetCapabilities()`.
 When handling requests or responses, you can:
 
 1. **Pass through unchanged**: Return `HTTPResponse(**{"continue": True})`
-2. **Modify and continue**: Set `**{"continue": True}` and set the change field for the current flow, `request_change` or `response_change`. The host ignores the response fields on this reply, and discards a change field returned on the other flow.
+2. **Modify and continue**: Set `**{"continue": True}` and set the change field for the current flow, `request_change` or `response_change`. A change field returned on the other flow is discarded.
+
+   Both change fields first appear in proto v0.1.1, so set the older field as well and a host on either side of that version applies the edit. A host that reads both resolves them in favor of the change field.
+
+   - On the **request flow** the older field is `modified_request`, which carries a whole request. The host ignores `status_code`, `headers` and `body` on this reply.
+   - On the **response flow** there is no `modified_response`. The older mechanism is `headers` and `body` on the reply itself, which the host merges over the handler's response, replacing the body when it is non-empty.
 3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range.
 
 ## Examples
