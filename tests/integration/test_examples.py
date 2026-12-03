@@ -63,6 +63,10 @@ class TestSimplePlugin:
         assert "User-Agent" not in response.request_change.set_headers
         assert not response.request_change.remove_headers
         assert not response.request_change.HasField("body")
+        # The same header travels in modified_request, for a host that predates proto v0.1.1.
+        assert response.modified_request.headers["X-Simple-Plugin"] == "processed"
+        # That field carries the whole request, so the original headers come with it.
+        assert response.modified_request.headers["User-Agent"] == "test"
 
 
 class TestAuthPlugin:
@@ -273,6 +277,9 @@ class TestTransformPlugin:
         assert json.loads(response.request_change.body)["_metadata"]["processed_by"] == "transform-plugin"
         # The host sets Content-Length itself, so the change must not carry it.
         assert "Content-Length" not in response.request_change.set_headers
+        # The same body travels in modified_request, for a host that predates proto v0.1.1.
+        assert response.modified_request.body == response.request_change.body
+        assert "Content-Length" not in response.modified_request.headers
 
     @pytest.mark.asyncio
     async def test_transform_plugin_rejects_an_unparseable_body(self, mock_context):

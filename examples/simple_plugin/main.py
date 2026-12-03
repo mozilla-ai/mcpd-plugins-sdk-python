@@ -52,6 +52,11 @@ class SimplePlugin(BasePlugin):
         # A change carries only the headers it sets, so the rest of the request is untouched.
         response.request_change.set_headers["X-Simple-Plugin"].values.append("processed")
 
+        # NOTE: request_change first appears in proto v0.1.1, so a host that predates it reads only
+        # modified_request. A plugin should set both, and request_change wins where a host reads both.
+        response.modified_request.CopyFrom(request)
+        response.modified_request.headers["X-Simple-Plugin"] = "processed"
+
         logger.info("Added X-Simple-Plugin header")
         return response
 

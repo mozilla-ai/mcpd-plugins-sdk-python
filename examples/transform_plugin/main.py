@@ -76,7 +76,13 @@ class TransformPlugin(BasePlugin):
 
                 # NOTE: The host owns message framing, so a plugin must not set Content-Length.
                 response = HTTPResponse(**{"continue": True})
-                response.request_change.body = json.dumps(data).encode("utf-8")
+                body = json.dumps(data).encode("utf-8")
+                response.request_change.body = body
+
+                # NOTE: request_change first appears in proto v0.1.1, so a host that predates it reads only
+                # modified_request. A plugin should set both, and request_change wins where a host reads both.
+                response.modified_request.CopyFrom(request)
+                response.modified_request.body = body
 
                 logger.info("Request body transformed successfully")
                 return response
