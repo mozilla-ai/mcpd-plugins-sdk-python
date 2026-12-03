@@ -111,10 +111,11 @@ When handling requests or responses, you can:
 1. **Pass through unchanged**: Return `HTTPResponse(**{"continue": True})`
 2. **Modify and continue**: Set `**{"continue": True}` and set the change field for the current flow, `request_change` or `response_change`. A change field returned on the other flow is discarded.
 
-   Both change fields first appear in proto v0.1.1, so set the older field as well and a host on either side of that version applies the edit. A host that reads both resolves them in favor of the change field.
+   Both change fields first appear in proto v0.1.1, so set the older field as well and a host on either side of that version applies the edit.
 
-   - On the **request flow** the older field is `modified_request`, which carries a whole request. The host ignores `status_code`, `headers` and `body` on this reply.
-   - On the **response flow** there is no `modified_response`. The older mechanism is `headers` and `body` on the reply itself, which the host merges over the handler's response, replacing the body when it is non-empty.
+   - On the **request flow** the older field is `modified_request`, which carries a whole request. Where a host reads both, `request_change` replaces `modified_request` in full. The host ignores `status_code`, `headers`, `header_values` and `body` on this reply.
+   - On the **response flow** there is no `modified_response`, so the older mechanism is `headers` and `body` on the reply itself. The contract states no precedence rule for that flow, so a plugin that supports a host from before v0.1.1 should set those fields and accept that a newer host may apply `response_change` instead.
+   - A **removal** is not expressible through the older field. `modified_request` carries no delete operation, so a header a plugin strips with `remove_headers` survives on a host that predates v0.1.1.
 3. **Reject**: Set `**{"continue": False}` with a body and a `status_code` in the range 200 to 599. The host sends 500 for a value outside that range.
 
 ## Examples

@@ -30,7 +30,7 @@ class BasePlugin(PluginServicer):
                 )
 
             async def HandleRequest(self, request: HTTPRequest, context: ServicerContext) -> HTTPResponse:
-                # Set both: a host that predates proto v0.1.1 reads modified_request only.
+                # NOTE: Also set the deprecated modified_request until every targeted host reads request_change.
                 response = HTTPResponse(**{"continue": True})
                 response.request_change.set_headers["X-My-Plugin"].values.append("processed")
                 response.modified_request.CopyFrom(request)
