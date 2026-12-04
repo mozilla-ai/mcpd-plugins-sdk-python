@@ -318,6 +318,36 @@ class TestTransformPlugin:
         assert "content-length" not in response.modified_request.header_values
 
     @pytest.mark.asyncio
+    async def test_transform_plugin_prefers_header_values_over_headers(self, mock_context):
+        """A name in header_values overrides the same name in headers, so it decides the type."""
+        from transform_plugin.main import TransformPlugin
+
+        request = HTTPRequest(method="POST", url="https://example.com/api", path="/api", body=b'{"a": 1}')
+        request.headers["Content-Type"] = "application/json"
+        request.header_values["Content-Type"].values.append("text/plain")
+
+        response = await TransformPlugin().HandleRequest(request, mock_context)
+
+        # The overriding value is not JSON, so the request passes through untouched.
+        assert getattr(response, "continue") is True
+        assert not response.HasField("request_change")
+        assert not response.HasField("modified_request")
+
+    @pytest.mark.asyncio
+    async def test_transform_plugin_ignores_an_empty_header_values_entry(self, mock_context):
+        """An entry holding no values means the same as no entry, so headers still decides."""
+        from transform_plugin.main import TransformPlugin
+
+        request = HTTPRequest(method="POST", url="https://example.com/api", path="/api", body=b'{"a": 1}')
+        request.headers["Content-Type"] = "application/json"
+        # Touching the key creates a present entry that holds no values.
+        assert not request.header_values["Content-Type"].values
+
+        response = await TransformPlugin().HandleRequest(request, mock_context)
+
+        assert response.request_change.HasField("body")
+
+    @pytest.mark.asyncio
     async def test_transform_plugin_rejects_an_unparseable_body(self, mock_context):
         """A malformed JSON body should be short-circuited with 400."""
         from transform_plugin.main import TransformPlugin

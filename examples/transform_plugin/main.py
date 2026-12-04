@@ -8,7 +8,6 @@ import asyncio
 import json
 import logging
 import sys
-from collections.abc import Mapping
 
 from google.protobuf.empty_pb2 import Empty
 from grpc.aio import ServicerContext
@@ -29,14 +28,18 @@ logger = logging.getLogger(__name__)
 FRAMING_HEADERS = frozenset({"content-length", "transfer-encoding"})
 
 
-def first_header(headers: Mapping[str, str], name: str) -> str:
+def first_header(request: HTTPRequest, name: str) -> str:
     """Return the first value of the named header, or an empty string when it is absent.
 
     NOTE: A header name is case-insensitive, so this folds case before it compares.
-    A protobuf map key is case-sensitive, so a direct subscript finds only one spelling.
+    A name in header_values overrides the same name in headers.
+    An entry holding no values means the same as no entry.
     """
     folded = name.lower()
-    for key, value in headers.items():
+    for key, entry in request.header_values.items():
+        if key.lower() == folded and entry.values:
+            return entry.values[0]
+    for key, value in request.headers.items():
         if key.lower() == folded:
             return value
     return ""
@@ -62,7 +65,7 @@ class TransformPlugin(BasePlugin):
         logger.info("Processing request: %s %s", request.method, request.url)
 
         # Only transform POST/PUT/PATCH requests with JSON content.
-        content_type = first_header(request.headers, "Content-Type")
+        content_type = first_header(request, "Content-Type")
         if request.method not in ("POST", "PUT", "PATCH") or "application/json" not in content_type:
             logger.info("Skipping non-JSON or non-mutating request")
             return HTTPResponse(**{"continue": True})
