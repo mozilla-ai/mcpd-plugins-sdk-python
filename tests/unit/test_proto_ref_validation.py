@@ -11,6 +11,9 @@ HELPER = REPO_ROOT / "scripts" / "proto_source.sh"
 REJECTION_MARKER = "Refusing ref"
 
 ACCEPTED_REFS = [
+    # A single character is a legal tag or branch name, so the guard must not require two.
+    "v",
+    "a",
     "v0.1.1",
     "v0.0.3",
     "main",

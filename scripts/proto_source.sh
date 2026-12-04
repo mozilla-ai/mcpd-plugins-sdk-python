@@ -29,7 +29,7 @@ proto_ref() {
 # fetch to another repository.
 validate_proto_ref() {
   local ref="$1"
-  if [[ "$ref" == *..* ]] || [[ ! "$ref" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*[A-Za-z0-9]$ ]]; then
+  if [[ "$ref" == *..* ]] || [[ ! "$ref" =~ ^[A-Za-z0-9]([A-Za-z0-9._/-]*[A-Za-z0-9])?$ ]]; then
     echo "Refusing ref '${ref}': expected a plain tag or branch name." >&2
     return 1
   fi
