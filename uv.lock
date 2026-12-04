@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 
 [[package]]
@@ -234,6 +234,8 @@ dev = [
     { name = "grpcio-tools" },
 ]
 lint = [
+    { name = "debugpy" },
+    { name = "grpcio-tools" },
     { name = "pre-commit" },
     { name = "ruff" },
 ]
@@ -253,7 +255,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 all = [
     { name = "debugpy", specifier = ">=1.8.17" },
-    { name = "grpcio-tools", specifier = ">=1.76.0" },
+    { name = "grpcio-tools", specifier = ">=1.76.0,<1.77" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "pytest", specifier = ">=8.4.2" },
     { name = "pytest-asyncio", specifier = ">=1.2.0" },
@@ -267,9 +269,11 @@ build = [
 ]
 dev = [
     { name = "debugpy", specifier = ">=1.8.17" },
-    { name = "grpcio-tools", specifier = ">=1.76.0" },
+    { name = "grpcio-tools", specifier = ">=1.76.0,<1.77" },
 ]
 lint = [
+    { name = "debugpy", specifier = ">=1.8.17" },
+    { name = "grpcio-tools", specifier = ">=1.76.0,<1.77" },
     { name = "pre-commit", specifier = ">=4.3.0" },
     { name = "ruff", specifier = ">=0.14.2" },
 ]

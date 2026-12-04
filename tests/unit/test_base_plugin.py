@@ -92,7 +92,10 @@ class TestCustomPlugin:
         async def HandleRequest(self, request, context):
             """Override to add custom header."""
             response = HTTPResponse(**{"continue": True})
-            response.headers["X-Custom"] = "test"
+            response.request_change.set_headers["X-Custom"].values.append("test")
+            # NOTE: Also set the deprecated modified_request until every targeted host reads request_change.
+            response.modified_request.CopyFrom(request)
+            response.modified_request.headers["X-Custom"] = "test"
             return response
 
     @pytest.fixture
@@ -113,4 +116,6 @@ class TestCustomPlugin:
         """Custom HandleRequest should add custom header."""
         result = await custom_plugin.HandleRequest(sample_http_request, mock_context)
         assert getattr(result, "continue") is True
-        assert result.headers["X-Custom"] == "test"
+        assert result.request_change.set_headers["X-Custom"].values == ["test"]
+        # A host that predates proto v0.1.1 reads the header from modified_request.
+        assert result.modified_request.headers["X-Custom"] == "test"

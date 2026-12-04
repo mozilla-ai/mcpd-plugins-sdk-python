@@ -24,6 +24,26 @@ from mcpd_plugins.v1.plugins.plugin_pb2 import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# The names the host owns, folded so a match ignores case.
+FRAMING_HEADERS = frozenset({"content-length", "transfer-encoding"})
+
+
+def first_header(request: HTTPRequest, name: str) -> str:
+    """Return the first value of the named header, or an empty string when it is absent.
+
+    NOTE: A header name is case-insensitive, so this folds case before it compares.
+    A name in header_values overrides the same name in headers.
+    An entry holding no values means the same as no entry.
+    """
+    folded = name.lower()
+    for key, entry in request.header_values.items():
+        if key.lower() == folded and entry.values:
+            return entry.values[0]
+    for key, value in request.headers.items():
+        if key.lower() == folded:
+            return value
+    return ""
+
 
 class TransformPlugin(BasePlugin):
     """Plugin that transforms JSON request bodies."""
@@ -45,7 +65,7 @@ class TransformPlugin(BasePlugin):
         logger.info("Processing request: %s %s", request.method, request.url)
 
         # Only transform POST/PUT/PATCH requests with JSON content.
-        content_type = request.headers.get("Content-Type", "")
+        content_type = first_header(request, "Content-Type")
         if request.method not in ("POST", "PUT", "PATCH") or "application/json" not in content_type:
             logger.info("Skipping non-JSON or non-mutating request")
             return HTTPResponse(**{"continue": True})
@@ -74,14 +94,21 @@ class TransformPlugin(BasePlugin):
                 }
                 logger.info("Transformed payload: %s", data)
 
-                # Create modified request.
-                modified_body = json.dumps(data).encode("utf-8")
                 response = HTTPResponse(**{"continue": True})
-                response.modified_request.CopyFrom(request)
-                response.modified_request.body = modified_body
+                body = json.dumps(data).encode("utf-8")
 
-                # Update Content-Length header.
-                response.modified_request.headers["Content-Length"] = str(len(modified_body))
+                # NOTE: The host sets Content-Length after a body change, so a plugin must not set it.
+                response.request_change.body = body
+
+                # NOTE: request_change first appears in proto v0.1.1.
+                # Until every targeted host reads it, a plugin should also set the deprecated modified_request.
+                response.modified_request.CopyFrom(request)
+                response.modified_request.body = body
+                # The copy would otherwise carry the inbound framing headers beside a new body.
+                # A name in header_values overrides the same name in headers, so both maps lose it.
+                for mapping in (response.modified_request.headers, response.modified_request.header_values):
+                    for key in [k for k in mapping if k.lower() in FRAMING_HEADERS]:
+                        del mapping[key]
 
                 logger.info("Request body transformed successfully")
                 return response
@@ -89,9 +116,10 @@ class TransformPlugin(BasePlugin):
                 logger.warning("JSON body is not a dict, skipping transformation")
                 return HTTPResponse(**{"continue": True})
 
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        # LookupError covers a charset the header names that Python cannot resolve.
+        except (LookupError, UnicodeDecodeError, json.JSONDecodeError):
             logger.exception("Failed to parse request body")
-            # Return 400 Bad Request for invalid JSON or encoding.
+            # Return 400 Bad Request for invalid JSON, an unusable charset or bad encoding.
             return HTTPResponse(
                 **{"continue": False},
                 status_code=400,
@@ -99,8 +127,10 @@ class TransformPlugin(BasePlugin):
                 headers={"Content-Type": "application/json"},
             )
         except Exception:
+            # NOTE: This handler fails open, so a defect in the transform does not break
+            # traffic. A plugin that must reject the request on failure should short-circuit
+            # with continue false instead.
             logger.exception("Unexpected error during transformation")
-            # Allow request to continue on unexpected errors.
             return HTTPResponse(**{"continue": True})
 
 

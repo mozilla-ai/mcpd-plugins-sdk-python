@@ -12,7 +12,7 @@ from collections import defaultdict
 from google.protobuf.empty_pb2 import Empty
 from grpc.aio import ServicerContext
 
-from mcpd_plugins import BasePlugin, serve
+from mcpd_plugins import BasePlugin, ConfigurationError, serve
 from mcpd_plugins.v1.plugins.plugin_pb2 import (
     FLOW_REQUEST,
     Capabilities,
@@ -33,14 +33,21 @@ class RateLimitPlugin(BasePlugin):
 
         Args:
             requests_per_minute: Maximum requests allowed per minute per client.
+
+        Raises:
+            ConfigurationError: If requests_per_minute is below one.
         """
+        if requests_per_minute < 1:
+            msg = f"requests_per_minute must be at least 1, got {requests_per_minute}"
+            raise ConfigurationError(msg)
+
         super().__init__()
         self.requests_per_minute = requests_per_minute
         self.rate_per_second = requests_per_minute / 60.0
 
         # Track tokens for each client IP.
         self.buckets: dict[str, float] = defaultdict(lambda: float(requests_per_minute))
-        self.last_update: dict[str, float] = defaultdict(time.time)
+        self.last_update: dict[str, float] = {}
         self.locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
     async def GetMetadata(self, request: Empty, context: ServicerContext) -> Metadata:
@@ -62,8 +69,10 @@ class RateLimitPlugin(BasePlugin):
 
         async with self.locks[client_ip]:
             # Refill tokens based on time elapsed.
-            now = time.time()
-            elapsed = now - self.last_update[client_ip]
+            # NOTE: The default is sampled here, not by a dict factory, which would run after
+            # now is read and make the interval negative. The clamp covers a clock jump.
+            now = time.monotonic()
+            elapsed = max(0.0, now - self.last_update.get(client_ip, now))
             self.buckets[client_ip] = min(
                 self.requests_per_minute,
                 self.buckets[client_ip] + elapsed * self.rate_per_second,
@@ -79,13 +88,9 @@ class RateLimitPlugin(BasePlugin):
             self.buckets[client_ip] -= 1.0
             logger.info("Request allowed for %s (tokens remaining: %.2f)", client_ip, self.buckets[client_ip])
 
-            # Add rate limit headers to response.
-            response = HTTPResponse(**{"continue": True})
-            response.modified_request.CopyFrom(request)
-            response.headers["X-RateLimit-Limit"] = str(self.requests_per_minute)
-            response.headers["X-RateLimit-Remaining"] = str(int(self.buckets[client_ip]))
-
-            return response
+            # NOTE: The host ignores the response fields when continue is true, and this plugin
+            # declares the request flow only, so an allowed request carries no modification.
+            return HTTPResponse(**{"continue": True})
 
     def _rate_limit_response(self, client_ip: str) -> HTTPResponse:
         """Create a 429 Too Many Requests response."""

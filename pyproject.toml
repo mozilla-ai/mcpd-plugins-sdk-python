@@ -12,10 +12,11 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "grpcio-tools>=1.76.0",
+    "grpcio-tools>=1.76.0,<1.77",
     "debugpy>=1.8.17",
 ]
 lint = [
+    { include-group = "dev" },
     "pre-commit>=4.3.0",
     "ruff>=0.14.2",
 ]
