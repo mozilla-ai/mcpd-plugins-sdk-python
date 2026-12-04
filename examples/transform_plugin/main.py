@@ -8,6 +8,7 @@ import asyncio
 import json
 import logging
 import sys
+from collections.abc import Mapping
 
 from google.protobuf.empty_pb2 import Empty
 from grpc.aio import ServicerContext
@@ -23,6 +24,22 @@ from mcpd_plugins.v1.plugins.plugin_pb2 import (
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# The names the host owns, folded so a match ignores case.
+FRAMING_HEADERS = frozenset({"content-length", "transfer-encoding"})
+
+
+def first_header(headers: Mapping[str, str], name: str) -> str:
+    """Return the first value of the named header, or an empty string when it is absent.
+
+    NOTE: A header name is case-insensitive, so this folds case before it compares.
+    A protobuf map key is case-sensitive, so a direct subscript finds only one spelling.
+    """
+    folded = name.lower()
+    for key, value in headers.items():
+        if key.lower() == folded:
+            return value
+    return ""
 
 
 class TransformPlugin(BasePlugin):
@@ -45,7 +62,7 @@ class TransformPlugin(BasePlugin):
         logger.info("Processing request: %s %s", request.method, request.url)
 
         # Only transform POST/PUT/PATCH requests with JSON content.
-        content_type = request.headers.get("Content-Type", "")
+        content_type = first_header(request.headers, "Content-Type")
         if request.method not in ("POST", "PUT", "PATCH") or "application/json" not in content_type:
             logger.info("Skipping non-JSON or non-mutating request")
             return HTTPResponse(**{"continue": True})
@@ -86,9 +103,9 @@ class TransformPlugin(BasePlugin):
                 response.modified_request.body = body
                 # The copy would otherwise carry the inbound framing headers beside a new body.
                 # A name in header_values overrides the same name in headers, so both maps lose it.
-                for name in ("Content-Length", "Transfer-Encoding"):
-                    response.modified_request.headers.pop(name, None)
-                    response.modified_request.header_values.pop(name, None)
+                for mapping in (response.modified_request.headers, response.modified_request.header_values):
+                    for key in [k for k in mapping if k.lower() in FRAMING_HEADERS]:
+                        del mapping[key]
 
                 logger.info("Request body transformed successfully")
                 return response

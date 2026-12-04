@@ -292,6 +292,32 @@ class TestTransformPlugin:
         assert response.modified_request.header_values["Content-Type"].values == ["application/json"]
 
     @pytest.mark.asyncio
+    async def test_transform_plugin_folds_header_case(self, mock_context):
+        """A header name is case-insensitive, so a lowercase spelling must behave the same."""
+        from transform_plugin.main import TransformPlugin
+
+        inbound = b'{"a": 1}'
+        request = HTTPRequest(
+            method="POST",
+            url="https://example.com/api",
+            path="/api",
+            body=inbound,
+            remote_addr="10.0.0.4",
+        )
+        for name, value in (("content-type", "application/json"), ("content-length", str(len(inbound)))):
+            request.headers[name] = value
+            request.header_values[name].values.append(value)
+
+        response = await TransformPlugin().HandleRequest(request, mock_context)
+
+        # The transform still runs, so the body comes back carrying the metadata field.
+        assert response.request_change.HasField("body")
+        assert json.loads(response.request_change.body)["_metadata"]["processed_by"] == "transform-plugin"
+        # The framing header is gone from both maps under its lowercase spelling too.
+        assert "content-length" not in response.modified_request.headers
+        assert "content-length" not in response.modified_request.header_values
+
+    @pytest.mark.asyncio
     async def test_transform_plugin_rejects_an_unparseable_body(self, mock_context):
         """A malformed JSON body should be short-circuited with 400."""
         from transform_plugin.main import TransformPlugin
