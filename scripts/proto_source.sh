@@ -10,18 +10,28 @@ REPO_URL="https://raw.githubusercontent.com/mozilla-ai/mcpd-proto"
 EXPECTED_PACKAGE="package mozilla.mcpd.plugins.v1;"
 
 # Print the ref to use: PROTO_VERSION when set, otherwise the recorded ref.
+# Print the ref this repository records, ignoring any override.
+# NOTE: A check that asks whether the vendored proto still matches its record must read the
+# record, so it calls this rather than proto_ref.
+recorded_proto_ref() {
+  if [[ ! -f "$VERSION_FILE" ]]; then
+    echo "${VERSION_FILE} is missing, so there is no recorded ref." >&2
+    return 1
+  fi
+  tr -d '[:space:]' < "$VERSION_FILE"
+  printf '\n'
+}
+
+# Print the ref an update targets, which PROTO_VERSION may override.
 proto_ref() {
   if [[ -n "${PROTO_VERSION:-}" ]]; then
     printf '%s\n' "$PROTO_VERSION"
     return 0
   fi
-  if [[ ! -f "$VERSION_FILE" ]]; then
-    echo "No ref given and ${VERSION_FILE} is missing." >&2
+  if ! recorded_proto_ref; then
     echo "Set PROTO_VERSION to a tag, for example PROTO_VERSION=v0.1.1 make update-proto" >&2
     return 1
   fi
-  tr -d '[:space:]' < "$VERSION_FILE"
-  printf '\n'
 }
 
 # Reject a ref that is not a plain tag or branch name.

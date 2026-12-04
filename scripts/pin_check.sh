@@ -10,7 +10,7 @@ IFS=$'\n\t'
 # shellcheck source=scripts/proto_source.sh
 source "$(dirname "$0")/proto_source.sh"
 
-REF="$(proto_ref)"
+REF="$(recorded_proto_ref)"
 validate_proto_ref "$REF"
 
 if [[ ! -f "$VENDORED_PROTO" ]]; then

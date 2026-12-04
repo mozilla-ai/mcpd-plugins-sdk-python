@@ -1,5 +1,6 @@
 """Unit tests for the proto ref guard in scripts/proto_source.sh."""
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -100,3 +101,32 @@ def test_fetch_applies_the_guard_itself(tmp_path):
     # The guard must be what rejects it, not a later download failure.
     assert REJECTION_MARKER in result.stderr
     assert not dest.exists()
+
+
+def run_helper(snippet: str, env: dict[str, str]) -> subprocess.CompletedProcess:
+    """Run one snippet against the sourced helper under a given environment."""
+    return subprocess.run(
+        ["bash", "-c", f'set -euo pipefail; source "{HELPER}"; {snippet}'],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        env={**os.environ, **env},
+    )
+
+
+OVERRIDE = "v9.9.9-unrecorded"
+
+
+def test_recorded_ref_ignores_the_environment_override():
+    """The pin check reads the recorded ref, so an override must not be able to make it pass."""
+    recorded = (REPO_ROOT / "proto" / "PROTO_VERSION").read_text().strip()
+    result = run_helper("recorded_proto_ref", {"PROTO_VERSION": OVERRIDE})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == recorded
+
+
+def test_update_ref_honors_the_environment_override():
+    """An update may target a ref other than the recorded one, so the override still applies there."""
+    result = run_helper("proto_ref", {"PROTO_VERSION": OVERRIDE})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == OVERRIDE
