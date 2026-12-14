@@ -6,9 +6,18 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A superseded pull request run proves nothing, so cancel it.
+# NOTE: A newly pending run cancels an already pending run in the same group, so every other
+# event takes a group of its own and keeps the run that is the record for its commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   run-linter:
     timeout-minutes: 30
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
 
     steps:

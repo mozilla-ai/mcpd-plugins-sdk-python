@@ -3,18 +3,21 @@ name: Test
 on:
   push:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'tests/**'
   pull_request:
-    paths:
-      - 'src/**'
-      - 'tests/**'
   workflow_dispatch:
+
+# A superseded pull request run proves nothing, so cancel it.
+# NOTE: A newly pending run cancels an already pending run in the same group, so every other
+# event takes a group of its own and keeps the run that is the record for its commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     timeout-minutes: 30
+    permissions:
+      contents: read
 
     strategy:
       fail-fast: false
@@ -36,4 +39,4 @@ jobs:
 
       - run: uv sync --group tests
 
-      - run: pytest -v tests/unit
+      - run: pytest -v tests/
